@@ -347,6 +347,7 @@ acp_phenotype_validation_review <- function(client,
 #' @param review_delivery requested review delivery mode
 #' @param candidate_limit maximum vocabulary candidates per lane (1 through 500)
 #' @param scope_draft request an advisory, unconfirmed scope draft
+#' @param reviewed_requirements reviewed requirement ledger required with a confirmed scope
 #' @return parsed ACP response
 #' @export
 acp_phenotype_make_computable <- function(client,
@@ -358,7 +359,8 @@ acp_phenotype_make_computable <- function(client,
                                           concept_build_mode = "search_only",
                                           review_delivery = "auto",
                                           candidate_limit = 20,
-                                          scope_draft = FALSE) {
+                                          scope_draft = FALSE,
+                                          reviewed_requirements = list()) {
   narrative_statement <- trimws(as.character(narrative_statement %||% ""))
   if (!nzchar(narrative_statement)) stop("Provide a non-empty narrative_statement.")
   if (!concept_review_mode %in% c("required", "propose", "provided_only")) {
@@ -367,6 +369,12 @@ acp_phenotype_make_computable <- function(client,
   candidate_limit <- suppressWarnings(as.integer(candidate_limit))
   if (is.na(candidate_limit) || candidate_limit < 1L || candidate_limit > 500L) {
     stop("candidate_limit must be an integer from 1 through 500.")
+  }
+  if (!is.list(reviewed_requirements)) stop("reviewed_requirements must be a list.")
+  if (length(reviewed_requirements) > 50L) stop("reviewed_requirements may contain at most 50 records.")
+  if (isTRUE(confirmed_scope) && !length(reviewed_requirements)) stop("reviewed_requirements is required when confirmed_scope is TRUE.")
+  if (length(reviewed_requirements)) for (requirement in reviewed_requirements) {
+    if (!is.list(requirement) || !all(c("id", "text", "kind") %in% names(requirement))) stop("Each reviewed requirement must include id, text, and kind.")
   }
   body <- list(
     narrative_statement = narrative_statement,
@@ -378,6 +386,7 @@ acp_phenotype_make_computable <- function(client,
     concept_sets = concept_sets %||% list(),
     scope_draft = isTRUE(scope_draft)
   )
+  if (length(reviewed_requirements)) body$reviewed_requirements <- reviewed_requirements
   if (!is.null(scope)) body$scope <- scope
   acp_call_flow(client, "phenotype_make_computable", body)
 }

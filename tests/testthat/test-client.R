@@ -27,6 +27,16 @@ test_that("phenotype make-computable validates its client-side request", {
   expect_error(acp_phenotype_make_computable(client, ""), "narrative_statement")
   expect_error(acp_phenotype_make_computable(client, "Cirrhosis", candidate_limit = 501), "1 through 500")
   expect_error(acp_phenotype_make_computable(client, "Cirrhosis", concept_review_mode = "automatic"), "concept_review_mode")
+  expect_error(acp_phenotype_make_computable(client, "Cirrhosis", reviewed_requirements = list(list(id = "a"))), "id, text, and kind")
+  expect_error(acp_phenotype_make_computable(client, "Cirrhosis", confirmed_scope = TRUE), "reviewed_requirements is required")
+})
+
+test_that("phenotype make-computable forwards the mandatory reviewed requirements ledger", {
+  captured <- NULL
+  local_mocked_bindings(acp_call_flow = function(client, flow_name, body) { captured <<- body; list(status = "needs_additional_authoring") }, .package = "slashOhdsiAcpClient")
+  result <- acp_phenotype_make_computable(acp_client(check = FALSE), "Baclofen", confirmed_scope = TRUE, reviewed_requirements = list(list(id = "route", text = "Oral route", kind = "route")))
+  expect_identical(result$status, "needs_additional_authoring")
+  expect_identical(captured$reviewed_requirements[[1]]$id, "route")
 })
 
 
