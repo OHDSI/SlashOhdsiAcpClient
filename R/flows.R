@@ -348,6 +348,7 @@ acp_phenotype_validation_review <- function(client,
 #' @param candidate_limit maximum vocabulary candidates per lane (1 through 500)
 #' @param scope_draft request an advisory, unconfirmed scope draft
 #' @param reviewed_requirements reviewed requirement ledger required with a confirmed scope
+#' @param coverage_preflight return deterministic coverage without retrieving concepts
 #' @return parsed ACP response
 #' @export
 acp_phenotype_make_computable <- function(client,
@@ -360,7 +361,8 @@ acp_phenotype_make_computable <- function(client,
                                           review_delivery = "auto",
                                           candidate_limit = 20,
                                           scope_draft = FALSE,
-                                          reviewed_requirements = list()) {
+                                          reviewed_requirements = list(),
+                                          coverage_preflight = FALSE) {
   narrative_statement <- trimws(as.character(narrative_statement %||% ""))
   if (!nzchar(narrative_statement)) stop("Provide a non-empty narrative_statement.")
   if (!concept_review_mode %in% c("required", "propose", "provided_only")) {
@@ -384,7 +386,8 @@ acp_phenotype_make_computable <- function(client,
     review_delivery = review_delivery,
     candidate_limit = candidate_limit,
     concept_sets = concept_sets %||% list(),
-    scope_draft = isTRUE(scope_draft)
+    scope_draft = isTRUE(scope_draft),
+    coverage_preflight = isTRUE(coverage_preflight)
   )
   if (length(reviewed_requirements)) body$reviewed_requirements <- reviewed_requirements
   if (!is.null(scope)) body$scope <- scope
