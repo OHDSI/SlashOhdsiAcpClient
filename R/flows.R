@@ -393,3 +393,133 @@ acp_phenotype_make_computable <- function(client,
   if (!is.null(scope)) body$scope <- scope
   acp_call_flow(client, "phenotype_make_computable", body)
 }
+
+#' Assess a client-held Circe review snapshot
+#'
+#' Request the partial `circe-review-1` assessment from ACP. This does not
+#' approve an expression or authorize artifact emission. Preserve the original
+#' snapshot and explicit user attestations for replay. When reading JSON, use
+#' `jsonlite::fromJSON(..., simplifyVector = FALSE)` to preserve arrays and
+#' empty objects.
+#' @param client ACP client object
+#' @param snapshot Versioned scope, concept policy, and Circe expression object
+#' @param attestations List of explicit user decision objects; empty initially
+#' @return Parsed ACP assessment with independent review and validation statuses
+#' @export
+acp_assess_circe_review <- function(client, snapshot, attestations = list()) {
+  .acp_circe_review_request(client, "assess_review", snapshot, attestations)
+}
+
+.acp_circe_review_request <- function(client, action, snapshot, attestations) {
+  if (!is.list(snapshot) || is.null(names(snapshot))) {
+    stop("snapshot must be a named list representing a JSON object.")
+  }
+  if (!is.list(attestations) || (!is.null(names(attestations)) && length(attestations))) {
+    stop("attestations must be a list representing a JSON array.")
+  }
+  acp_call_flow(client, "phenotype_make_computable", list(
+    contract_version = "circe-review-1",
+    action = action,
+    snapshot = snapshot,
+    attestations = attestations
+  ))
+}
+
+#' Assess concept policies for explicit human review
+#' @param client ACP client object
+#' @param scope Reviewed scope
+#' @param requirements Reviewed requirements
+#' @param scope_approval Explicit scope attestation
+#' @param concept_policies Exact proposed policies
+#' @return Policy review digests; no approval is implied
+#' @export
+acp_assess_circe_policy <- function(client, scope, requirements, scope_approval, concept_policies) {
+  acp_call_flow(client, "phenotype_make_computable", list(contract_version = "circe-review-1", action = "assess_policy",
+    scope = scope, requirements = requirements, scope_approval = scope_approval, concept_policies = concept_policies))
+}
+
+#' Construct an unapproved bounded Circe draft
+#'
+#' The server requires explicit scope and concept policy values. The result is
+#' an unapproved draft and is not clinical or technical validation.
+#' @param client ACP client object
+#' @param scope Named list with all explicit supported scope decisions
+#' @param concept_policies Named list containing the reviewed policy candidates
+#' @param requirements Reviewed requirements
+#' @param scope_approval Explicit scope attestation
+#' @param policy_approval Explicit policy attestation
+#' @return Parsed ACP draft response
+#' @export
+acp_construct_circe_draft <- function(client, scope, concept_policies, requirements, scope_approval, policy_approval) {
+  if (!is.list(scope) || is.null(names(scope))) stop("scope must be a named JSON object.")
+  if (!is.list(concept_policies) || is.null(names(concept_policies))) stop("concept_policies must be a named JSON object.")
+  acp_call_flow(client, "phenotype_make_computable", list(
+    contract_version = "circe-review-1", action = "construct_draft",
+    scope = scope, concept_policies = concept_policies, requirements = requirements,
+    scope_approval = scope_approval, policy_approval = policy_approval
+  ))
+}
+
+#' Request fresh technical diagnostics for a Circe review
+#'
+#' Results remain incomplete until coverage and other service checks are
+#' implemented. This function does not create approvals or authorize emission.
+#' @param client ACP client object
+#' @param snapshot Versioned scope, policy and Circe expression object
+#' @param attestations List of explicit user decisions
+#' @return Parsed ACP technical-check response
+#' @export
+acp_check_circe_review <- function(client, snapshot, attestations = list()) {
+  .acp_circe_review_request(client, "technical_check", snapshot, attestations)
+}
+
+#' Assess an explicit scope before concept retrieval
+#' @param client ACP client object
+#' @param scope Named list of explicit scope decisions
+#' @param requirements List of user-reviewed requirement records
+#' @return Parsed scope assessment; no approval is implied
+#' @export
+acp_assess_circe_scope <- function(client, scope, requirements = list()) {
+  if (!is.list(scope) || is.null(names(scope))) stop("scope must be a named JSON object.")
+  if (!is.list(requirements) || (!is.null(names(requirements)) && length(requirements))) stop("requirements must be a JSON array.")
+  acp_call_flow(client, "phenotype_make_computable", list(
+    contract_version = "circe-review-1", action = "assess_scope", scope = scope, requirements = requirements
+  ))
+}
+
+#' Retrieve candidate concepts for an explicitly approved scope
+#' @param client ACP client object
+#' @param scope Named list of explicit scope decisions
+#' @param requirements List of user-reviewed requirement records
+#' @param scope_approval Explicit scope attestation supplied by the user
+#' @param candidate_limit Maximum candidates returned per lane, from 1 to 500
+#' @return Parsed candidate lanes and truncation provenance
+#' @export
+acp_retrieve_circe_candidates <- function(client, scope, requirements, scope_approval, candidate_limit = 20L) {
+  if (!is.list(scope) || is.null(names(scope))) stop("scope must be a named JSON object.")
+  if (!is.list(requirements) || (!is.null(names(requirements)) && length(requirements))) stop("requirements must be a JSON array.")
+  if (!is.list(scope_approval) || is.null(names(scope_approval))) stop("scope_approval must be an explicit attestation object.")
+  if (!is.numeric(candidate_limit) || length(candidate_limit) != 1L || !is.finite(candidate_limit) || candidate_limit < 1L || candidate_limit > 500L || candidate_limit != as.integer(candidate_limit)) stop("candidate_limit must be an integer from 1 through 500.")
+  acp_call_flow(client, "phenotype_make_computable", list(
+    contract_version = "circe-review-1", action = "retrieve_candidates", scope = scope,
+    requirements = requirements, scope_approval = scope_approval, candidate_limit = as.integer(candidate_limit)
+  ))
+}
+
+#' Approve a technically checked Circe expression
+#' @param client ACP client object
+#' @param snapshot Versioned scope, requirement ledger, policies, and Circe expression
+#' @param attestations Explicit scope, policy, and expression attestations
+#' @return Parsed ACP response; clinical review and execution remain separate
+#' @export
+acp_approve_circe_expression <- function(client, snapshot, attestations) {
+  .acp_circe_review_request(client, "approve_expression", snapshot, attestations)
+}
+
+#' Inspect the bounded Circe service capabilities
+#' @param client ACP client object
+#' @return Parsed tool inventory and version-compatibility status
+#' @export
+acp_circe_capabilities <- function(client) {
+  acp_call_flow(client, "phenotype_make_computable", list(contract_version = "circe-review-1", action = "capabilities"))
+}
